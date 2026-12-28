@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.validation.method.ParameterErrors;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -77,12 +78,19 @@ public class GlobalExceptionHandler {
             }
         } else if (ex instanceof HandlerMethodValidationException hmve) {
             hmve.getParameterValidationResults().forEach(result -> {
-                String name = result.getMethodParameter().getParameterName();
-                if (name == null) {
-                    name = "parameter" + result.getMethodParameter().getParameterIndex();
-                }
-                for (MessageSourceResolvable error : result.getResolvableErrors()) {
-                    addError(errors, name, error.getDefaultMessage());
+                if (result instanceof ParameterErrors parameterErrors) {
+                    parameterErrors.getFieldErrors()
+                            .forEach(fe -> addError(errors, fe.getField(), fe.getDefaultMessage()));
+                    parameterErrors.getGlobalErrors()
+                            .forEach(ge -> addError(errors, ge.getObjectName(), ge.getDefaultMessage()));
+                } else {
+                    String name = result.getMethodParameter().getParameterName();
+                    if (name == null) {
+                        name = "parameter" + result.getMethodParameter().getParameterIndex();
+                    }
+                    for (MessageSourceResolvable error : result.getResolvableErrors()) {
+                        addError(errors, name, error.getDefaultMessage());
+                    }
                 }
             });
         }
